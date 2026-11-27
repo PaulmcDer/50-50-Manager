@@ -1,4 +1,7 @@
 import csv
+import io
+import subprocess
+import sys
 from html import escape
 import pandas as pd
 import streamlit as st
@@ -9,6 +12,7 @@ from google.auth.exceptions import GoogleAuthError
 import gspread
 from gspread.utils import ValueInputOption
 from requests.exceptions import RequestException
+from playwright.sync_api import sync_playwright
 
 # --------------------------------------------------
 # Page Setup
@@ -360,7 +364,6 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-
 def show_message(text, icon="✅"):
     st.markdown(
         f"""
@@ -371,6 +374,127 @@ def show_message(text, icon="✅"):
         unsafe_allow_html=True
     )
 
+# --------------------------------------------------
+# ClubSpot Auto-Fetch Helper
+# --------------------------------------------------
+
+@st.cache_resource
+def ensure_playwright_browser():
+    """Ensures Chromium is installed when running on Streamlit Cloud."""
+    subprocess.run(
+        [sys.executable, "-m", "playwright", "install", "chromium"],
+        check=False,
+    )
+
+def fetch_clubspot_csv() -> str:
+    """Logs into ClubSpot in the background and returns the raw CSV text."""
+    ensure_playwright_browser()
+    creds = st.secrets["clubspot"]
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(accept_downloads=True)
+        page = context.new_page()
+
+        try:
+            # 1. Open ClubSpot homepage and click "Login" in the top-right menu
+            page.goto("https://clubspot.app", wait_until="domcontentloaded")
+            login_btn = page.get_by_role("link", name="Login").or_(
+                page.get_by_text("Login", exact=True)
+            ).first
+
+            try:
+                with context.expect_page(timeout=3000) as new_page_info:
+                    login_btn.click()
+                page = new_page_info.value
+                page.wait_for_load_state("domcontentloaded")
+            except Exception:
+                pass  # Opened in the same tab
+
+            # 2. Wait for email & password inputs and type with real keystrokes
+            email_box = page.locator("input[type='email'], input[name*='email' i], input[type='text']").first
+            password_box = page.locator("input[type='password']").first
+            password_box.wait_for(state="visible", timeout=15000)
+
+            email_box.click()
+            email_box.press_sequentially(creds["email"], delay=20)
+
+            password_box.click()
+            password_box.press_sequentially(creds["password"], delay=20)
+
+            # 3. Submit the form
+            password_box.press("Enter")
+            submit_btn = page.locator("button[type='submit'], button:has-text('Sign'), button:has-text('Log')").first
+            if submit_btn.is_visible() and submit_btn.is_enabled():
+                submit_btn.click()
+
+            # 4. Wait until we leave /auth/login
+            page.wait_for_url(lambda url: "/auth/login" not in url, timeout=15000)
+
+            # 5. If a club-selection screen appears first, click Ballymore GAA
+            if page.get_by_text("Ballymore GAA").first.is_visible() and not page.get_by_text("Fundraiser", exact=True).first.is_visible():
+                page.get_by_text("Ballymore GAA").first.click()
+
+            # 6. Open "Fundraiser" from the left sidebar
+            fundraiser_link = page.get_by_text("Fundraiser", exact=True).first
+            fundraiser_link.wait_for(state="visible", timeout=15000)
+            fundraiser_link.click()
+
+            # 7. Click "Export Draw Entries" and capture the CSV download
+            export_btn = page.get_by_text("Export Draw Entries").first
+            export_btn.wait_for(state="visible", timeout=15000)
+
+            with page.expect_download() as download_info:
+                export_btn.click()
+
+            download = download_info.value
+            with open(download.path(), "r", encoding="utf-8-sig") as f:
+                csv_text = f.read()
+
+            return csv_text
+
+        except Exception as exc:
+            raise RuntimeError(f"{exc} (Stopped on URL: {page.url})") from exc
+        finally:
+            browser.close()
+
+
+# --------------------------------------------------
+# Fetch ClubSpot CSV (Shared across both tabs)
+# --------------------------------------------------
+
+fetch_col, upload_col = st.columns([2, 1])
+
+with fetch_col:
+    if st.button(
+        "🔄 Grab Latest ClubSpot CSV", type="primary", width="stretch"
+    ):
+        with st.spinner("Logging into ClubSpot & downloading latest entries..."):
+            try:
+                st.session_state["clubspot_csv"] = fetch_clubspot_csv()
+                st.session_state.pop("draw_list", None)
+                st.success("Latest ClubSpot draw loaded!")
+            except KeyError:
+                st.error(
+                    "ClubSpot credentials missing. Add `[clubspot]` to Streamlit secrets."
+                )
+            except Exception as error:
+                st.error(f"Could not download from ClubSpot: {error}")
+
+with upload_col:
+    with st.expander("📁 Manual CSV Upload"):
+        manual_file = st.file_uploader(
+            "Select ClubSpot CSV",
+            type=["csv"],
+            key="manual_csv_upload",
+            label_visibility="collapsed",
+        )
+        if manual_file is not None:
+            st.session_state["clubspot_csv"] = manual_file.getvalue().decode(
+                "utf-8-sig"
+            )
+
+csv_data = st.session_state.get("clubspot_csv")
 
 # --------------------------------------------------
 # Tabs
@@ -388,13 +512,7 @@ with tab1:
 
     st.subheader("1. Prepare your draw")
     st.caption(
-        "Upload the latest ClubSpot export to generate the draw list"
-    )
-
-    uploaded_file = st.file_uploader(
-        "Select ClubSpot CSV",
-        type=["csv"],
-        key="draw_generator"
+        "Click 'Grab Latest ClubSpot CSV' above (or upload manually) to generate the draw list"
     )
 
     auto_renew = st.checkbox(
@@ -402,13 +520,11 @@ with tab1:
         help="Only include names where Column H contains 'Enabled'."
     )
 
-    if uploaded_file is not None:
+    if csv_data:
 
         draw_entries = []
 
-        reader = csv.reader(
-            uploaded_file.getvalue().decode("utf-8-sig").splitlines()
-        )
+        reader = csv.reader(csv_data.splitlines())
 
         # Skip header row
         next(reader, None)
@@ -465,7 +581,6 @@ with tab1:
             "📊"
         )
 
-
         st.text_area(
             "Draw List",
             st.session_state["draw_list"],
@@ -493,83 +608,44 @@ with tab2:
 
     st.subheader("1. Load your draw entries")
     st.caption(
-        "Upload the ClubSpot draw export, then search by player name "
+        "Loaded automatically from ClubSpot above — search by player name "
         "or ticket number to confirm the winner's details."
     )
 
-    winner_file = st.file_uploader(
-        "Upload Draw CSV",
-        type=["csv"],
-        key="winner_lookup"
-    )
+    if csv_data:
 
-    if winner_file is not None:
-
-        df = pd.read_csv(winner_file)
-
-        # ------------------------------------------
-        # Detect ticket column automatically
-        # ------------------------------------------
+        df = pd.read_csv(io.StringIO(csv_data))
 
         if "Ticket number(s)" in df.columns:
             ticket_col = "Ticket number(s)"
-
         elif "Played number(s)" in df.columns:
             ticket_col = "Played number(s)"
-
         else:
             st.error("Could not find ticket number column.")
             st.stop()
-
-        # ------------------------------------------
-        # Verify required columns
-        # ------------------------------------------
 
         required_columns = [
             "Player's name",
             "Player's email",
             "Player's phone number"
         ]
-
-        missing = [
-            col for col in required_columns
-            if col not in df.columns
-        ]
-
+        missing = [col for col in required_columns if col not in df.columns]
         if missing:
-            st.error(
-                f"Missing required columns: {', '.join(missing)}"
-            )
+            st.error(f"Missing required columns: {', '.join(missing)}")
             st.stop()
 
         lookup_df = df[
-            [
-                ticket_col,
-                "Player's name",
-                "Player's email",
-                "Player's phone number"
-            ]
+            [ticket_col, "Player's name", "Player's email", "Player's phone number"]
         ].copy()
 
-        show_message(
-            f"{len(lookup_df)} Entries Loaded",
-            "📂"
-        )
-
+        show_message(f"{len(lookup_df)} Entries Loaded", "📂")
         st.divider()
-
-        # ------------------------------------------
-        # Winner Payment Submission
-        # ------------------------------------------
 
         st.subheader("2. Find the winning entry")
 
         search_type = st.radio(
-            "Search By",
-            ["Name", "Ticket Number"],
-            horizontal=True
+            "Search By", ["Name", "Ticket Number"], horizontal=True
         )
-
         search_value = st.text_input(
             f"Search by {search_type}",
             placeholder="Enter a player name" if search_type == "Name" else "Enter a ticket number"
@@ -578,80 +654,37 @@ with tab2:
         selected_row = None
 
         if search_value:
-
             if search_type == "Name":
-
                 results = lookup_df[
                     lookup_df["Player's name"]
-                    .astype(str)
-                    .str.strip()
-                    .str.lower()
-                    .str.contains(
-                        search_value.strip().lower(),
-                        regex=False,
-                        na=False
-                    )
+                    .astype(str).str.strip().str.lower()
+                    .str.contains(search_value.strip().lower(), regex=False, na=False)
                 ]
-
             else:
-
                 results = lookup_df[
                     lookup_df[ticket_col]
                     .astype(str)
-                    .str.contains(
-                        search_value.strip(),
-                        regex=False,
-                        na=False
-                    )
+                    .str.contains(search_value.strip(), regex=False, na=False)
                 ]
 
             if len(results):
-
-                st.dataframe(
-                    results,
-                    width="stretch",
-                    row_height=48
-                )
-
-                # Multiple matches
+                st.dataframe(results, width="stretch", row_height=48)
                 if len(results) > 1:
-
                     winner_options = [
-                        f"{row[name_col]} | {row[ticket_col]}"
+                        f"{row['Player\'s name']} | {row[ticket_col]}"
                         for _, row in results.iterrows()
                     ]
-
                     selected_winner = st.selectbox(
-                        "Select Winning Entry",
-                        winner_options
+                        "Select Winning Entry", winner_options
                     )
-
-                    selected_index = winner_options.index(
-                        selected_winner
-                    )
-
-                    selected_row = results.iloc[selected_index]
-
+                    selected_row = results.iloc[winner_options.index(selected_winner)]
                 else:
-
                     selected_row = results.iloc[0]
-
             else:
-
                 st.warning("No matching record found.")
 
-        # -------------------------------------------------
-        # Payment Submission Section
-        # -------------------------------------------------
-
         if selected_row is not None:
-
-            phone_number = str(
-                selected_row["Player's phone number"]
-            ).strip()
-
-            phone_number = phone_number.replace("+", "")
-
+            phone_number = str(selected_row["Player's phone number"]).strip().replace("+", "")
             if phone_number.startswith("353"):
                 phone_number = "0" + phone_number[3:]
 
@@ -671,25 +704,13 @@ with tab2:
             )
 
             jackpot_amount = st.number_input(
-                "Jackpot Amount (€)",
-                min_value=0.0,
-                step=10.0
+                "Jackpot Amount (€)", min_value=0.0, step=10.0
             )
 
-            if st.button(
-                "✅ Send Winner For Payment",
-                type="primary",
-                width="stretch"
-            ):
-
+            if st.button("✅ Send Winner For Payment", type="primary", width="stretch"):
                 if jackpot_amount <= 0:
-
-                    st.error(
-                        "Please enter the jackpot amount before submitting."
-                    )
-
+                    st.error("Please enter the jackpot amount before submitting.")
                 else:
-
                     try:
                         with st.spinner("Sending winner to Treasurer..."):
                             get_fifty_sheet().append_row(
@@ -713,8 +734,6 @@ with tab2:
                             RequestException, ValueError) as error:
                         st.error(f"Could not send winner to Google Sheets: {error}")
                     else:
-                        st.success(
-                            "Winner sent to Treasurer successfully."
-                        )
+                        st.success("Winner sent to Treasurer successfully.")
 
         st.divider()
