@@ -63,6 +63,25 @@ st.markdown("""
     --draw-gold: #e7bd60;
     --draw-line: #dce5df;
 }
+/* Dark green primary buttons with crisp white text */
+div.stButton > button[kind="primary"] {
+    background-color: #1b5e20 !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: 600 !important;
+}
+
+/* Force inner <p> and <span> text elements to stay white */
+div.stButton > button[kind="primary"] p,
+div.stButton > button[kind="primary"] span {
+    color: #ffffff !important;
+}
+
+/* Slightly darker green on hover */
+div.stButton > button[kind="primary"]:hover {
+    background-color: #144718 !important;
+    color: #ffffff !important;
+}
 
 [data-testid="stAppViewContainer"] {
     background:
@@ -378,86 +397,52 @@ def show_message(text, icon="✅"):
 # ClubSpot Auto-Fetch Helper
 # --------------------------------------------------
 
-@st.cache_resource
-def ensure_playwright_browser():
-    """Ensures Chromium is installed when running on Streamlit Cloud."""
-    subprocess.run(
-        [sys.executable, "-m", "playwright", "install", "chromium"],
-        check=False,
-    )
-
+@st.cache_data(ttl=300)
 def fetch_clubspot_csv() -> str:
-    """Logs into ClubSpot in the background and returns the raw CSV text."""
-    ensure_playwright_browser()
-    creds = st.secrets["clubspot"]
+  """Log into Clubspot, download the CSV, and return a string."""
+  creds = st.secrets["clubspot"]
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(accept_downloads=True)
-        page = context.new_page()
+  with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    context = browser.new_context(accept_downloads=True)
+    page = context.new_page()
 
-        try:
-            # 1. Open ClubSpot homepage and click "Login" in the top-right menu
-            page.goto("https://clubspot.app", wait_until="domcontentloaded")
-            login_btn = page.get_by_role("link", name="Login").or_(
-                page.get_by_text("Login", exact=True)
-            ).first
+    try:
+      page.goto(creds["login_url"])
 
-            try:
-                with context.expect_page(timeout=3000) as new_page_info:
-                    login_btn.click()
-                page = new_page_info.value
-                page.wait_for_load_state("domcontentloaded")
-            except Exception:
-                pass  # Opened in the same tab
+      # Click, fill, and tab out of Email so React registers the value
+      email_box = page.get_by_label("Email Address")
+      email_box.click()
+      email_box.fill(creds["username"])
+      email_box.press("Tab")
 
-            # 2. Wait for email & password inputs and type with real keystrokes
-            email_box = page.locator("input[type='email'], input[name*='email' i], input[type='text']").first
-            password_box = page.locator("input[type='password']").first
-            password_box.wait_for(state="visible", timeout=15000)
+      # Click, type, and tab out of Password so React registers the value
+      pw_box = page.locator('input[type="password"]')
+      pw_box.click()
+      pw_box.press_sequentially(creds["password"], delay=30)
+      pw_box.press("Tab")
 
-            email_box.click()
-            email_box.press_sequentially(creds["email"], delay=20)
+      page.get_by_role("button", name="Login").click()
+      page.wait_for_url("**/portal/**")
 
-            password_box.click()
-            password_box.press_sequentially(creds["password"], delay=20)
+      page.goto(creds["export_url"])
+      with page.expect_download() as download_info:
+          page.get_by_text("Export Draw Entries").click()
 
-            # 3. Submit the form
-            password_box.press("Enter")
-            submit_btn = page.locator("button[type='submit'], button:has-text('Sign'), button:has-text('Log')").first
-            if submit_btn.is_visible() and submit_btn.is_enabled():
-                submit_btn.click()
+      download = download_info.value
+      with open(download.path(), "r", encoding="utf-8-sig") as f:
+          return f.read()
 
-            # 4. Wait until we leave /auth/login
-            page.wait_for_url(lambda url: "/auth/login" not in url, timeout=15000)
+    except Exception as e:
+      try:
+        if not page.is_closed():
+          page.screenshot(path="timeout_debug.png")
+      except Exception:
+        pass
+      raise e
 
-            # 5. If a club-selection screen appears first, click Ballymore GAA
-            if page.get_by_text("Ballymore GAA").first.is_visible() and not page.get_by_text("Fundraiser", exact=True).first.is_visible():
-                page.get_by_text("Ballymore GAA").first.click()
-
-            # 6. Open "Fundraiser" from the left sidebar
-            fundraiser_link = page.get_by_text("Fundraiser", exact=True).first
-            fundraiser_link.wait_for(state="visible", timeout=15000)
-            fundraiser_link.click()
-
-            # 7. Click "Export Draw Entries" and capture the CSV download
-            export_btn = page.get_by_text("Export Draw Entries").first
-            export_btn.wait_for(state="visible", timeout=15000)
-
-            with page.expect_download() as download_info:
-                export_btn.click()
-
-            download = download_info.value
-            with open(download.path(), "r", encoding="utf-8-sig") as f:
-                csv_text = f.read()
-
-            return csv_text
-
-        except Exception as exc:
-            raise RuntimeError(f"{exc} (Stopped on URL: {page.url})") from exc
-        finally:
-            browser.close()
-
+    finally:
+      browser.close()
 
 # --------------------------------------------------
 # Fetch ClubSpot CSV (Shared across both tabs)
