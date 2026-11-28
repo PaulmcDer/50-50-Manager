@@ -1,7 +1,5 @@
 import csv
 import io
-import subprocess
-import sys
 from html import escape
 import pandas as pd
 import streamlit as st
@@ -12,7 +10,6 @@ from google.auth.exceptions import GoogleAuthError
 import gspread
 from gspread.utils import ValueInputOption
 from requests.exceptions import RequestException
-from playwright.sync_api import sync_playwright
 from pathlib import Path
 from clubspot_helper import fetch_clubspot_csv
 
@@ -358,12 +355,13 @@ with tab2:
                             get_fifty_sheet().append_row(
                                 [
                                     datetime.now().strftime("%d/%m/%Y"),
-                                    selected_row["Player's name"],
+                                    str(selected_row["Player's name"]),
                                     phone_number,
                                     str(selected_row[ticket_col]),
-                                    jackpot_amount,
+                                    float(jackpot_amount),
                                     "Pending",
                                 ],
+
                                 value_input_option=ValueInputOption.raw,
                                 include_values_in_response=False,
                             )
