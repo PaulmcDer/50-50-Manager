@@ -97,6 +97,7 @@ with fetch_col:
             try:
                 st.session_state["clubspot_csv"] = fetch_clubspot_csv()
                 st.session_state.pop("draw_list", None)
+                st.session_state.pop("winner_search_value", None)
                 st.success("Latest ClubSpot draw loaded!")
             except KeyError:
                 st.error(
@@ -277,24 +278,39 @@ with tab2:
             )
             submitted = st.form_submit_button("🔍 Find Winner", type="primary")
 
+        # 1. Only update the stored search state when Find Winner is actually submitted
+        if submitted:
+            if search_value.strip():
+                st.session_state["winner_search_type"] = search_type
+                st.session_state["winner_search_value"] = search_value.strip()
+            else:
+                st.session_state.pop("winner_search_value", None)
+                st.warning(
+                    "Please enter a player name or ticket number before searching."
+                )
+
+        # 2. Read from session_state so clicking "Send Winner For Payment" keeps results alive
+        active_query = st.session_state.get("winner_search_value", "")
+        active_type = st.session_state.get("winner_search_type", "Name")
+
         selected_row = None
 
-        if search_value.strip():
-            if search_type == "Name":
+        if active_query:
+            if active_type == "Name":
                 results = lookup_df[
                     lookup_df["Player's name"]
                     .astype(str)
                     .str.strip()
                     .str.lower()
                     .str.contains(
-                        search_value.strip().lower(), regex=False, na=False
+                        active_query.lower(), regex=False, na=False
                     )
                 ]
             else:
                 results = lookup_df[
                     lookup_df[ticket_col]
                     .astype(str)
-                    .str.contains(search_value.strip(), regex=False, na=False)
+                    .str.contains(active_query, regex=False, na=False)
                 ]
 
             if len(results):
@@ -312,6 +328,7 @@ with tab2:
                     selected_row = results.iloc[0]
             else:
                 st.warning("No matching record found.")
+
 
         elif submitted:
             st.warning(
