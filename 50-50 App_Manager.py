@@ -13,6 +13,8 @@ import gspread
 from gspread.utils import ValueInputOption
 from requests.exceptions import RequestException
 from playwright.sync_api import sync_playwright
+from pathlib import Path
+from clubspot_helper import fetch_clubspot_csv
 
 # --------------------------------------------------
 # Page Setup
@@ -53,323 +55,15 @@ name_col = "Player's name"
 # --------------------------------------------------
 # CSS Styles
 # --------------------------------------------------
-st.markdown("""
-<style>
-:root {
-    --draw-ink: #19332c;
-    --draw-muted: #64746d;
-    --draw-green: #2d8a63;
-    --draw-green-dark: #236d4d;
-    --draw-gold: #e7bd60;
-    --draw-line: #dce5df;
-}
-/* Dark green primary buttons with crisp white text */
-div.stButton > button[kind="primary"] {
-    background-color: #1b5e20 !important;
-    color: #ffffff !important;
-    border: none !important;
-    font-weight: 600 !important;
-}
 
-/* Force inner <p> and <span> text elements to stay white */
-div.stButton > button[kind="primary"] p,
-div.stButton > button[kind="primary"] span {
-    color: #ffffff !important;
-}
+def load_css(file_name: str = "style.css") -> None:
+  css_path = Path(__file__).parent / file_name
+  st.markdown(
+      f"<style>{css_path.read_text(encoding='utf-8')}</style>",
+      unsafe_allow_html=True,
+  )
 
-/* Slightly darker green on hover */
-div.stButton > button[kind="primary"]:hover {
-    background-color: #144718 !important;
-    color: #ffffff !important;
-}
-
-[data-testid="stAppViewContainer"] {
-    background:
-        radial-gradient(ellipse at 10% 0%, rgba(231, 189, 96, 0.12), transparent 32rem),
-        #f5f8f5;
-}
-
-[data-testid="stHeader"] {
-    background: transparent;
-}
-
-.block-container {
-    max-width: 1080px;
-    padding: 2rem 2rem 4rem;
-}
-
-.app-hero {
-    position: relative;
-    overflow: hidden;
-    margin: 0 0 1.6rem;
-    padding: clamp(1.5rem, 4vw, 2.5rem);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 22px;
-    color: #fff;
-    background: linear-gradient(120deg, #123f30 0%, #176b4b 65%, #25805a 100%);
-    box-shadow: 0 16px 36px rgba(25, 51, 44, 0.14);
-}
-
-.app-hero::after {
-    position: absolute;
-    top: -5rem;
-    right: -2rem;
-    width: 18rem;
-    height: 18rem;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    border-radius: 50%;
-    box-shadow: 0 0 0 2rem rgba(255, 255, 255, 0.035),
-                0 0 0 4rem rgba(255, 255, 255, 0.025);
-    content: "";
-}
-
-.hero-kicker {
-    margin-bottom: 0.55rem;
-    color: #f2d995;
-    font-size: 0.75rem;
-    font-weight: 800;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-}
-
-.app-hero h1 {
-    margin: 0;
-    color: #fff;
-    font-size: clamp(1.8rem, 4vw, 2.7rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.1;
-}
-
-.app-hero p {
-    max-width: 42rem;
-    margin: 0.8rem 0 0;
-    color: rgba(255, 255, 255, 0.82);
-    font-size: 1rem;
-    line-height: 1.6;
-}
-
-button[data-baseweb="tab"] p {
-    font-weight: 700 !important;
-}
-
-[data-testid="stTabs"] [role="tablist"] {
-    gap: 0.45rem;
-    border-bottom: 1px solid var(--draw-line);
-}
-
-[data-testid="stTabs"] button[role="tab"] {
-    min-height: 3rem;
-    padding: 0.65rem 1rem;
-    border-radius: 10px 10px 0 0;
-    color: var(--draw-muted);
-}
-
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    color: var(--draw-green);
-}
-
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
-    background-color: var(--draw-green);
-}
-
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stWidgetLabel"] p {
-    color: var(--draw-ink);
-}
-
-[data-testid="stCaptionContainer"] p {
-    color: var(--draw-muted);
-}
-
-.app-hero p {
-    color: rgba(255, 255, 255, 0.82);
-}
-
-[data-testid="stFileUploader"] section {
-    border: 1px dashed #b8c9be;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.72);
-}
-
-[data-testid="stTextInput"] input,
-[data-testid="stNumberInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stSelectbox"] [data-baseweb="select"] > div {
-    border-color: #cbd8cf;
-    border-radius: 10px;
-    background-color: #fff;
-}
-
-[data-testid="stTextArea"] textarea {
-    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-    line-height: 1.55;
-}
-
-div.stButton > button,
-[data-testid="stDownloadButton"] button {
-    min-height: 2.75rem;
-    border-radius: 10px;
-    font-weight: 700;
-    transition: transform 120ms ease, box-shadow 120ms ease;
-}
-
-div.stButton > button:hover,
-[data-testid="stDownloadButton"] button:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 5px 14px rgba(25, 51, 44, 0.12);
-}
-
-div.stButton > button[kind="primary"] {
-    border-color: var(--draw-green);
-    background: var(--draw-green);
-    color: #f5fbf7;
-}
-
-div.stButton > button[kind="primary"]:hover {
-    border-color: var(--draw-green-dark);
-    background: var(--draw-green-dark);
-}
-
-[data-testid="stDataFrame"] {
-    overflow: hidden;
-    border: 1px solid var(--draw-line);
-    border-radius: 12px;
-}
-
-.status-card {
-    margin: 0.8rem 0 1.1rem;
-    padding: 0.9rem 1rem;
-    border: 1px solid #ead9a9;
-    border-left: 5px solid var(--draw-gold);
-    border-radius: 12px;
-    color: #53451f;
-    background: #fffaf0;
-    font-weight: 700;
-}
-
-/* Comfortable touch targets in both tablet orientations. */
-[data-testid="stTabs"] [role="tablist"] {
-    gap: 0.5rem;
-    padding: 0.4rem;
-    border: 1px solid var(--draw-line);
-    border-radius: 16px;
-    background: #eaf0eb;
-}
-
-[data-testid="stTabs"] button[role="tab"] {
-    flex: 1;
-    min-height: 56px;
-    border-radius: 12px;
-}
-
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    color: #174e38;
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(25, 51, 44, 0.08);
-}
-
-[data-testid="stTabs"] [data-baseweb="tab-highlight"],
-[data-testid="stTabs"] [data-baseweb="tab-border"] {
-    display: none;
-}
-
-[data-testid="stTabs"] [role="tabpanel"] {
-    padding-top: 1.5rem;
-}
-
-[data-testid="stButton"] button,
-[data-testid="stDownloadButton"] button,
-[data-testid="stFileUploader"] button,
-[data-testid="stNumberInput"] button {
-    min-height: 52px;
-    touch-action: manipulation;
-}
-
-[data-testid="stTextInput"] input,
-[data-testid="stNumberInput"] input,
-[data-testid="stSelectbox"] [data-baseweb="select"] > div {
-    min-height: 52px;
-    font-size: 1rem;
-}
-
-[data-testid="stCheckbox"] label,
-[data-testid="stRadio"] label {
-    min-height: 48px;
-    align-items: center;
-}
-
-[data-testid="stVerticalBlockBorderWrapper"] > div {
-    border-radius: 16px;
-}
-
-button:focus-visible, input:focus-visible, textarea:focus-visible {
-    outline: 3px solid #a47720 !important;
-    outline-offset: 3px;
-}
-
-.winner-card {
-    padding: 1.25rem;
-    margin: 0.5rem 0 1rem;
-    background: #edf5ef;
-    border: 1px solid #c8dece;
-    border-radius: 16px;
-}
-
-.winner-card .winner-label {
-    color: #41634e;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.winner-card h3 {
-    padding: 0.35rem 0 0.65rem;
-    margin: 0;
-    color: #19332c;
-    overflow-wrap: anywhere;
-}
-
-.winner-details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 2rem;
-    color: #19332c;
-    overflow-wrap: anywhere;
-}
-
-@media (pointer: coarse) {
-    [data-testid="stNumberInput"] button {
-        min-width: 48px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    div.stButton > button,
-    [data-testid="stDownloadButton"] button {
-        transition: none;
-        transform: none !important;
-    }
-}
-
-@media (max-width: 640px) {
-    .block-container {
-        padding: 1rem 1rem 2.5rem;
-    }
-
-    .app-hero {
-        border-radius: 16px;
-    }
-
-    [data-testid="stTabs"] button[role="tab"] {
-        padding: 0.55rem 0.65rem;
-        font-size: 0.88rem;
-    }
-}
-
-</style>
-""", unsafe_allow_html=True)
+load_css()
 
 st.markdown(
     """
@@ -392,58 +86,6 @@ def show_message(text, icon="✅"):
         """,
         unsafe_allow_html=True
     )
-
-# --------------------------------------------------
-# ClubSpot Auto-Fetch Helper
-# --------------------------------------------------
-
-@st.cache_data(ttl=300)
-def fetch_clubspot_csv() -> str:
-  """Log into Clubspot, download the CSV, and return a string."""
-  creds = st.secrets["clubspot"]
-
-  with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True)
-    context = browser.new_context(accept_downloads=True)
-    page = context.new_page()
-
-    try:
-      page.goto(creds["login_url"])
-
-      # Click, fill, and tab out of Email so React registers the value
-      email_box = page.get_by_label("Email Address")
-      email_box.click()
-      email_box.fill(creds["username"])
-      email_box.press("Tab")
-
-      # Click, type, and tab out of Password so React registers the value
-      pw_box = page.locator('input[type="password"]')
-      pw_box.click()
-      pw_box.press_sequentially(creds["password"], delay=30)
-      pw_box.press("Tab")
-
-      page.get_by_role("button", name="Login").click()
-      page.wait_for_url("**/portal/**")
-
-      page.goto(creds["export_url"])
-      with page.expect_download() as download_info:
-          page.get_by_text("Export Draw Entries").click()
-
-      download = download_info.value
-      with open(download.path(), "r", encoding="utf-8-sig") as f:
-          return f.read()
-
-    except Exception as e:
-      try:
-        if not page.is_closed():
-          page.screenshot(path="timeout_debug.png")
-      except Exception:
-        pass
-      raise e
-
-    finally:
-      browser.close()
-
 # --------------------------------------------------
 # Fetch ClubSpot CSV (Shared across both tabs)
 # --------------------------------------------------
@@ -628,22 +270,28 @@ with tab2:
 
         st.subheader("2. Find the winning entry")
 
-        search_type = st.radio(
-            "Search By", ["Name", "Ticket Number"], horizontal=True
-        )
-        search_value = st.text_input(
-            f"Search by {search_type}",
-            placeholder="Enter a player name" if search_type == "Name" else "Enter a ticket number"
-        )
+        with st.form(key="winner_lookup_form"):
+            search_type = st.radio(
+                "Search By", ["Name", "Ticket Number"], horizontal=True
+            )
+            search_value = st.text_input(
+                "Search Value",
+                placeholder="Enter a player name or ticket number...",
+            )
+            submitted = st.form_submit_button("🔍 Find Winner", type="primary")
 
         selected_row = None
 
-        if search_value:
+        if search_value.strip():
             if search_type == "Name":
                 results = lookup_df[
                     lookup_df["Player's name"]
-                    .astype(str).str.strip().str.lower()
-                    .str.contains(search_value.strip().lower(), regex=False, na=False)
+                    .astype(str)
+                    .str.strip()
+                    .str.lower()
+                    .str.contains(
+                        search_value.strip().lower(), regex=False, na=False
+                    )
                 ]
             else:
                 results = lookup_df[
@@ -668,8 +316,15 @@ with tab2:
             else:
                 st.warning("No matching record found.")
 
+        elif submitted:
+            st.warning(
+                "Please enter a player name or ticket number before searching."
+            )
+
         if selected_row is not None:
-            phone_number = str(selected_row["Player's phone number"]).strip().replace("+", "")
+            phone_number = (
+                str(selected_row["Player's phone number"]).strip().replace("+", "")
+            )
             if phone_number.startswith("353"):
                 phone_number = "0" + phone_number[3:]
 
@@ -685,14 +340,16 @@ with tab2:
                         <span><strong>Ticket</strong><br>{escape(str(selected_row[ticket_col]))}</span>
                     </div>
                 </section>""",
-                unsafe_allow_html=True
+                unsafe_allow_html=True,
             )
 
             jackpot_amount = st.number_input(
                 "Jackpot Amount (€)", min_value=0.0, step=10.0
             )
 
-            if st.button("✅ Send Winner For Payment", type="primary", width="stretch"):
+            if st.button(
+                    "✅ Send Winner For Payment", type="primary", width="stretch"
+            ):
                 if jackpot_amount <= 0:
                     st.error("Please enter the jackpot amount before submitting.")
                 else:
@@ -705,20 +362,25 @@ with tab2:
                                     phone_number,
                                     str(selected_row[ticket_col]),
                                     jackpot_amount,
-                                    "Pending"
+                                    "Pending",
                                 ],
                                 value_input_option=ValueInputOption.raw,
-                                include_values_in_response=False
+                                include_values_in_response=False,
                             )
                     except KeyError:
                         st.error(
                             "Google Sheets credentials are not configured. "
                             "Add `gcp_service_account` to Streamlit secrets."
                         )
-                    except (GoogleAuthError, gspread.exceptions.GSpreadException,
-                            RequestException, ValueError) as error:
+                    except (
+                            GoogleAuthError,
+                            gspread.exceptions.GSpreadException,
+                            RequestException,
+                            ValueError,
+                    ) as error:
                         st.error(f"Could not send winner to Google Sheets: {error}")
                     else:
                         st.success("Winner sent to Treasurer successfully.")
 
         st.divider()
+
