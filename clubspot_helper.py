@@ -1,14 +1,27 @@
+import subprocess
+import sys
 from playwright.sync_api import sync_playwright
 import streamlit as st
 
 
+@st.cache_resource
+def ensure_playwright_browser():
+  subprocess.run(
+      [sys.executable, "-m", "playwright", "install", "chromium"],
+      check=True,
+  )
+
 @st.cache_data(ttl=300)
 def fetch_clubspot_csv() -> str:
   """Log into Clubspot silently, download the CSV, and return raw CSV text."""
+  ensure_playwright_browser()
   creds = st.secrets["clubspot"]
 
   with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True)
+    browser = p.chromium.launch(
+        headless=True,
+        args=["--no-sandbox", "--disable-dev-shm-usage"],
+    )
     context = browser.new_context(accept_downloads=True)
     page = context.new_page()
 
