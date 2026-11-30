@@ -91,6 +91,26 @@ div.stButton > button[kind="primary"]:hover {
     font-size: 1rem;
     line-height: 1.6;
 }
+/* Style horizontal radio options as large tap-friendly pill cards */
+[data-testid="stRadio"] > div[role="radiogroup"] {
+    gap: 0.65rem;
+}
+
+[data-testid="stRadio"] > div[role="radiogroup"] label {
+    padding: 0.65rem 1.1rem;
+    border: 2px solid #cbd8cf;
+    border-radius: 12px;
+    background-color: #ffffff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 120ms ease;
+}
+
+[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) {
+    border-color: #1b5e20;
+    background-color: #e8f5e9;
+    color: #1b5e20;
+}
 
 button[data-baseweb="tab"] p {
     font-weight: 700 !important;
