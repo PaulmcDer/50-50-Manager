@@ -14,6 +14,22 @@ div.stButton > button[kind="primary"] {
     font-weight: 600 !important;
 }
 
+/* Make the radio group container use flex-wrap */
+div[role="radiogroup"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+}
+
+/* Force each option pill to share equal width (50% minus gap on desktop) */
+div[role="radiogroup"] > label[data-baseweb="radio"] {
+    flex: 1 1 260px; /* Grows equally; wraps to stacked when screen is narrow */
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: flex-start;
+}
+
 /* Force inner <p> and <span> text elements to stay white */
 div.stButton > button[kind="primary"] p,
 div.stButton > button[kind="primary"] span {
