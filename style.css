@@ -6,28 +6,51 @@
     --draw-gold: #e7bd60;
     --draw-line: #dce5df;
 }
+
+/* Desktop: two equal-width pills side-by-side */
+@media (min-width: 640px) {
+    div[role="radiogroup"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+        width: 100% !important;
+    }
+
+    div[role="radiogroup"] > label[data-baseweb="radio"] {
+        flex: 1 1 0 !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+}
+
+/* Mobile: stacked, both 100% width */
+@media (max-width: 639px) {
+    div[role="radiogroup"] {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+        width: 100% !important;
+    }
+
+    div[role="radiogroup"] > label[data-baseweb="radio"] {
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        margin-right: 0 !important;
+    }
+}
+
 /* Dark green primary buttons with crisp white text */
 div.stButton > button[kind="primary"] {
     background-color: #1b5e20 !important;
     color: #ffffff !important;
     border: none !important;
     font-weight: 600 !important;
-}
-
-/* Make the radio group container use flex-wrap */
-div[role="radiogroup"] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    width: 100%;
-}
-
-/* Force each option pill to share equal width (50% minus gap on desktop) */
-div[role="radiogroup"] > label[data-baseweb="radio"] {
-    flex: 1 1 260px; /* Grows equally; wraps to stacked when screen is narrow */
-    width: 100%;
-    box-sizing: border-box;
-    justify-content: flex-start;
 }
 
 /* Force inner <p> and <span> text elements to stay white */
