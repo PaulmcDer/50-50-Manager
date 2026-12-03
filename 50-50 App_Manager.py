@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from clubspot_helper import fetch_clubspot_csv
 from google.auth.exceptions import GoogleAuthError
 from google.oauth2.service_account import Credentials
+from wheel_helper import render_spinning_wheel
 import gspread
 from gspread.utils import ValueInputOption
 import pandas as pd
@@ -176,7 +177,9 @@ csv_data = st.session_state.get("clubspot_csv")
 # Tabs
 # --------------------------------------------------
 
-tab1, tab2 = st.tabs(["🎟 Generate Draw List", "🏆 Winner Lookup"])
+tab1, tab_wheel, tab3 = st.tabs(
+    ["🎟 Generate Draw List", "🎡 Spin Wheel", "🏆 Winner Lookup"]
+)
 
 # ==================================================
 # TAB 1 - DRAW LIST GENERATOR
@@ -283,12 +286,30 @@ with tab1:
         """,
         height=64,
     )
+with tab_wheel:
+  st.subheader("🎡 Live Cryptographic Draw Wheel")
+  if "draw_list" in st.session_state and st.session_state["draw_list"].strip():
+    wheel_entries = [
+        line.strip()
+        for line in st.session_state["draw_list"].splitlines()
+        if line.strip()
+    ]
+    st.caption(
+        f"**{len(wheel_entries)} tickets** loaded from your current draw list"
+        " (`crypto.getRandomValues` shuffle & spin)."
+    )
+    render_spinning_wheel(wheel_entries, logo_filename="ballymore_logo.png")
+  else:
+    st.info(
+        "Generate your draw list in **🎟 Generate Draw List** first to load"
+        " entries onto the wheel."
+    )
 
 # ==================================================
-# TAB 2 - WINNER LOOKUP
+# TAB 3 - WINNER LOOKUP
 # ==================================================
 
-with tab2:
+with tab3:
 
   st.subheader("1. Load your draw entries")
   st.caption(
