@@ -177,7 +177,7 @@ csv_data = st.session_state.get("clubspot_csv")
 # Tabs
 # --------------------------------------------------
 
-tab1, tab_wheel, tab3 = st.tabs(
+tab1, tab2, tab3 = st.tabs(
     ["🎟 Generate Draw List", "🎡 Spin Wheel", "🏆 Winner Lookup"]
 )
 
@@ -249,9 +249,9 @@ with tab1:
         <button id="copy-btn" onclick="copyDrawList()" style="
             width: 100%;
             min-height: 52px;
-            background-color: #1b5e20;
-            color: #ffffff;
-            border: none;
+            background-color: #111111;
+            color: #ffd53d;
+            border: 2px solid #f4c414;
             border-radius: 10px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             font-size: 16px;
@@ -265,44 +265,52 @@ with tab1:
         function copyDrawList() {{
             const text = {draw_list_json};
             const btn = document.getElementById("copy-btn");
-            navigator.clipboard.writeText(text).then(() => {{
-                btn.innerText = "✅ Copied " + text.split("\\n").length + " Names!";
-                btn.style.backgroundColor = "#2d8a63";
-                setTimeout(() => {{
-                    btn.innerText = "📋 Copy Names to Clipboard";
-                    btn.style.backgroundColor = "#1b5e20";
-                }}, 2500);
-            }}).catch(() => {{
-                const ta = document.createElement("textarea");
-                ta.value = text;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand("copy");
-                document.body.removeChild(ta);
-                btn.innerText = "✅ Copied to Clipboard!";
-            }});
+                    navigator.clipboard.writeText(text).then(() => {{
+            btn.innerText = "✅ Copied " + text.split("\\n").length + " Names!";
+            btn.style.backgroundColor = "#f4c414";
+            btn.style.color = "#111111";
+            setTimeout(() => {{
+                btn.innerText = "📋 Copy Names to Clipboard";
+                btn.style.backgroundColor = "#111111";
+                btn.style.color = "#ffd53d";
+            }}, 2500);
+        }}).catch(() => {{
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            btn.innerText = "✅ Copied to Clipboard!";
+            btn.style.backgroundColor = "#f4c414";
+            btn.style.color = "#111111";
+        }});
+
         }}
         </script>
         """,
-        height=64,
+        height=70,
     )
-with tab_wheel:
-  st.subheader("🎡 Live Cryptographic Draw Wheel")
+with tab2:
   if "draw_list" in st.session_state and st.session_state["draw_list"].strip():
     wheel_entries = [
         line.strip()
         for line in st.session_state["draw_list"].splitlines()
         if line.strip()
     ]
-    st.caption(
-        f"**{len(wheel_entries)} tickets** loaded from your current draw list"
-        " (`crypto.getRandomValues` shuffle & spin)."
+    is_auto_renew = "auto" in str(st.session_state.get("draw_mode", "")).lower()
+    st.markdown(
+        f"##### 🎡 Live Draw Wheel · **{len(wheel_entries)} tickets**"
     )
-    render_spinning_wheel(wheel_entries, logo_filename="ballymore_logo.png")
+    render_spinning_wheel(
+        wheel_entries,
+        logo_filename="ballymore_logo.png",
+        is_auto_renew=is_auto_renew,
+    )
   else:
     st.info(
-        "Generate your draw list in **🎟 Generate Draw List** first to load"
-        " entries onto the wheel."
+        "List is currently empty — generate your draw list in **🎟 Generate"
+        " Draw List** first to load entries onto the wheel."
     )
 
 # ==================================================

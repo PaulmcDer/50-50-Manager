@@ -1,12 +1,13 @@
 [theme]
 base = "light"
-primaryColor = "#176b4b"
-backgroundColor = "#f5f8f5"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#19332c"
+primaryColor = "#F4C414"
+backgroundColor = "#FAF8F2"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#111111"
 font = "sans serif"
 baseFontSize = 17
 baseRadius = "0.75rem"
 buttonRadius = "0.75rem"
-borderColor = "#dce5df"
+borderColor = "#E2DDD0"
 showWidgetBorder = true
+
