@@ -89,7 +89,7 @@ WHEEL_HTML_TEMPLATE = """
                 </div>
             </div>
 
-            <!-- Lock & Sound Toggles -->
+                        <!-- Lock, Sound & Prize Pills -->
             <div style="display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
                 <div style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #faf8f2; border: 1.5px solid #d6cfb8;">
                     <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; font-size: 13px; color: #111111; user-select: none;">
@@ -104,7 +104,15 @@ WHEEL_HTML_TEMPLATE = """
                     background: #faf8f2; color: #111111; cursor: pointer;">
                     🔊 Sound On
                 </button>
+
+                <span id="prize-pill" style="
+                    display: __PRIZE_DISPLAY__; padding: 8px 15px; font-size: 13px; font-weight: 800;
+                    border-radius: 999px; background: #111111; color: #ffd53d;
+                    border: 2px solid #f4c414; box-shadow: 0 3px 10px rgba(17,17,17,0.14);">
+                    __PRIZE_LABEL__
+                </span>
             </div>
+
 
             <!-- Shuffle & Spin Buttons -->
             <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
@@ -229,12 +237,77 @@ function playTick() {
     osc.stop(now + 0.04);
 }
 
+function playCheer() {
+    if (!soundEnabled) return;
+    ensureAudio();
+    if (!audioCtx) return;
+
+    const duration = 3.2;
+    const sampleRate = audioCtx.sampleRate;
+    const bufferSize = Math.floor(sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, bufferSize, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    // Pink-ish noise base for a warm, full crowd roar
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.12;
+        b6 = white * 0.115926;
+    }
+
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+
+    const now = audioCtx.currentTime;
+    const masterGain = audioCtx.createGain();
+    masterGain.gain.setValueAtTime(0.01, now);
+    // Swell up like a crowd reacting to the winner
+    masterGain.gain.linearRampToValueAtTime(0.65, now + 0.35);
+    masterGain.gain.setValueAtTime(0.6, now + 1.8);
+    masterGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    // Layer three vocal-formant bandpass filters to create the "YAAAAY!" crowd tone
+    const formants = [
+        { freq: 420, q: 2.2, gain: 0.9 },
+        { freq: 880, q: 2.5, gain: 0.75 },
+        { freq: 1750, q: 3.0, gain: 0.45 }
+    ];
+
+    formants.forEach(f => {
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "bandpass";
+        // Slight upward pitch rise as the cheer swells
+        filter.frequency.setValueAtTime(f.freq * 0.92, now);
+        filter.frequency.linearRampToValueAtTime(f.freq * 1.08, now + 0.6);
+        filter.Q.setValueAtTime(f.q, now);
+
+        const fGain = audioCtx.createGain();
+        fGain.gain.setValueAtTime(f.gain, now);
+
+        noise.connect(filter);
+        filter.connect(fGain);
+        fGain.connect(masterGain);
+    });
+
+    masterGain.connect(audioCtx.destination);
+    noise.start(now);
+    noise.stop(now + duration);
+}
+
 function playWinSound() {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
 
-    const notes = [523.25, 659.25, 783.99, 1046.50];
+    // Celebratory chime notes
+    const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
         const start = audioCtx.currentTime + idx * 0.09;
         const osc = audioCtx.createOscillator();
@@ -243,15 +316,19 @@ function playWinSound() {
         osc.frequency.setValueAtTime(freq, start);
 
         gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.2, start + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.75);
+        gain.gain.linearRampToValueAtTime(0.22, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.8);
 
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(start);
-        osc.stop(start + 0.8);
+        osc.stop(start + 0.85);
     });
+
+    // Trigger crowd cheer alongside the chime and confetti
+    playCheer();
 }
+
 
 function closeWinner() {
     document.getElementById("winner-banner").style.display = "none";
@@ -523,11 +600,17 @@ def render_spinning_wheel(
     entries: list[str],
     logo_filename: str = "ballymore_logo.png",
     is_auto_renew: bool = False,
+    prize_label: str = "",
 ) -> None:
   html = (
       WHEEL_HTML_TEMPLATE.replace("__ENTRIES_JSON__", json.dumps(entries))
       .replace("__COUNT__", str(len(entries)))
       .replace("__LOGO_JSON__", json.dumps(_load_logo_data_uri(logo_filename)))
       .replace("__IS_AUTO_RENEW__", "true" if is_auto_renew else "false")
+      .replace("__PRIZE_LABEL__", prize_label)
+      .replace(
+          "__PRIZE_DISPLAY__", "inline-block" if prize_label.strip() else "none"
+      )
   )
-  st.iframe(html, height=670)
+  st.iframe(html, height=780)
+

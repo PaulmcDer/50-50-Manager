@@ -232,6 +232,7 @@ with tab1:
       draw_text, total_count = build_draw_list(csv_data, auto_renew, num_offline)
       st.session_state["draw_list"] = draw_text
       st.session_state["entry_count"] = total_count
+      st.session_state["active_auto_renew"] = auto_renew
 
   if "draw_list" in st.session_state:
     st.subheader("2. Copy or download")
@@ -291,6 +292,28 @@ with tab1:
         """,
         height=70,
     )
+    col_jackpot, col_autorenew_prize = st.columns(2, vertical_alignment="bottom")
+
+    with col_jackpot:
+        st.number_input(
+            "💰 Tonight's 50/50 Jackpot (€)",
+            min_value=0.0,
+            value=float(st.session_state.get("jackpot_amount", 0.0)),
+            step=5.0,
+            format="%.2f",
+            key="jackpot_amount",
+            help="Leave at 0.00 to hide on the wheel.",
+        )
+
+    with col_autorenew_prize:
+        st.text_input(
+            "🎁 Auto-Renew Prize (Optional)",
+            value=st.session_state.get("autorenew_prize", ""),
+            placeholder="Leave blank to hide (e.g. €50 Voucher / 5 Free Entries)",
+            key="autorenew_prize",
+            help="Only shown above the wheel during the Auto-Renew draw if filled in.",
+        )
+
 with tab2:
   if "draw_list" in st.session_state and st.session_state["draw_list"].strip():
     wheel_entries = [
@@ -298,7 +321,17 @@ with tab2:
         for line in st.session_state["draw_list"].splitlines()
         if line.strip()
     ]
-    is_auto_renew = "auto" in str(st.session_state.get("draw_mode", "")).lower()
+    is_auto_renew = bool(st.session_state.get("active_auto_renew", False))
+    jackpot = float(st.session_state.get("jackpot_amount", 0.0))
+    autorenew_prize = str(st.session_state.get("autorenew_prize", "")).strip()
+
+    if is_auto_renew:
+      prize_label = f"🎁 Prize: {autorenew_prize}" if autorenew_prize else ""
+    elif jackpot > 0:
+      prize_label = f"💰 Jackpot: €{jackpot:,.2f}"
+    else:
+      prize_label = ""
+
     st.markdown(
         f"##### 🎡 Live Draw Wheel · **{len(wheel_entries)} tickets**"
     )
@@ -306,7 +339,9 @@ with tab2:
         wheel_entries,
         logo_filename="ballymore_logo.png",
         is_auto_renew=is_auto_renew,
+        prize_label=prize_label,
     )
+
   else:
     st.info(
         "List is currently empty — generate your draw list in **🎟 Generate"
