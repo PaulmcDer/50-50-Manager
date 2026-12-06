@@ -67,7 +67,7 @@ st.markdown(
     <section class="app-hero">
         <div class="hero-kicker">Weekly draw · Committee tools</div>
         <h1>50-50 Draw Manager</h1>
-        <p>Prepare your draw list, find a winning entry, and send the prize
+        <p>Prepare your draw list, spin the wheel, find a winning entry, and send the prize
         details for payment — all in one place.</p>
     </section>
     """,
@@ -333,7 +333,7 @@ with tab2:
       prize_label = ""
 
     st.markdown(
-        f"##### 🎡 Live Draw Wheel · **{len(wheel_entries)} tickets**"
+        f"##### 🎡 50-50 - Live Draw Wheel · **{len(wheel_entries)} tickets**"
     )
     render_spinning_wheel(
         wheel_entries,
