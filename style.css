@@ -1,35 +1,48 @@
 :root {
-    --draw-ink: #19332c;
-    --draw-muted: #64746d;
-    --draw-green: #2d8a63;
-    --draw-green-dark: #236d4d;
-    --draw-gold: #e7bd60;
-    --draw-line: #dce5df;
-}
-/* Dark green primary buttons with crisp white text */
-div.stButton > button[kind="primary"] {
-    background-color: #1b5e20 !important;
-    color: #ffffff !important;
-    border: none !important;
-    font-weight: 600 !important;
+    --draw-ink: #111111;
+    --draw-muted: #5c5749;
+    --draw-green: #111111;
+    --draw-green-dark: #262626;
+    --draw-gold: #f4c414;
+    --draw-line: #e2ddd0;
 }
 
-/* Force inner <p> and <span> text elements to stay white */
-div.stButton > button[kind="primary"] p,
-div.stButton > button[kind="primary"] span {
-    color: #ffffff !important;
+/* Primary buttons: Ballymore Black with Yellow border and crisp Yellow/White text */
+div.stButton > button[kind="primary"],
+div.stFormSubmitButton > button[kind="primary"],
+[data-testid="stFormSubmitButton"] button {
+    background-color: #111111 !important;
+    color: #ffd53d !important;
+    border: 2px solid #f4c414 !important;
+    font-weight: 700 !important;
 }
 
-/* Slightly darker green on hover */
-div.stButton > button[kind="primary"]:hover {
-    background-color: #144718 !important;
-    color: #ffffff !important;
+/* Force inner <p> and <span> text elements on primary buttons to stay crisp yellow/gold */
+div.stButton > button[kind="primary"] *,
+div.stFormSubmitButton > button[kind="primary"] *,
+[data-testid="stFormSubmitButton"] button * {
+    color: #ffd53d !important;
+}
+
+/* Invert to Yellow background with Black text on hover */
+div.stButton > button[kind="primary"]:hover,
+div.stFormSubmitButton > button[kind="primary"]:hover,
+[data-testid="stFormSubmitButton"] button:hover {
+    background-color: #f4c414 !important;
+    color: #111111 !important;
+    border-color: #111111 !important;
+}
+
+div.stButton > button[kind="primary"]:hover *,
+div.stFormSubmitButton > button[kind="primary"]:hover *,
+[data-testid="stFormSubmitButton"] button:hover * {
+    color: #111111 !important;
 }
 
 [data-testid="stAppViewContainer"] {
     background:
-        radial-gradient(ellipse at 10% 0%, rgba(231, 189, 96, 0.12), transparent 32rem),
-        #f5f8f5;
+        radial-gradient(ellipse at 10% 0%, rgba(244, 196, 20, 0.14), transparent 32rem),
+        #faf8f2;
 }
 
 [data-testid="stHeader"] {
@@ -38,19 +51,20 @@ div.stButton > button[kind="primary"]:hover {
 
 .block-container {
     max-width: 1080px;
-    padding: 2rem 2rem 4rem;
+    padding: 0.75rem 2rem 2.5rem !important;
 }
 
 .app-hero {
     position: relative;
     overflow: hidden;
-    margin: 0 0 1.6rem;
-    padding: clamp(1.5rem, 4vw, 2.5rem);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 22px;
+    margin: 0 0 0.85rem;
+    padding: 1.05rem 1.6rem;
+    border: 1px solid rgba(244, 196, 20, 0.25);
+    border-bottom: 4px solid #f4c414;
+    border-radius: 18px;
     color: #fff;
-    background: linear-gradient(120deg, #123f30 0%, #176b4b 65%, #25805a 100%);
-    box-shadow: 0 16px 36px rgba(25, 51, 44, 0.14);
+    background: linear-gradient(120deg, #0d0d0d 0%, #1c1c1c 65%, #2b2b2b 100%);
+    box-shadow: 0 10px 24px rgba(17, 17, 17, 0.16);
 }
 
 .app-hero::after {
@@ -59,17 +73,17 @@ div.stButton > button[kind="primary"]:hover {
     right: -2rem;
     width: 18rem;
     height: 18rem;
-    border: 1px solid rgba(255, 255, 255, 0.13);
+    border: 1px solid rgba(244, 196, 20, 0.18);
     border-radius: 50%;
-    box-shadow: 0 0 0 2rem rgba(255, 255, 255, 0.035),
-                0 0 0 4rem rgba(255, 255, 255, 0.025);
+    box-shadow: 0 0 0 2rem rgba(244, 196, 20, 0.045),
+                0 0 0 4rem rgba(244, 196, 20, 0.03);
     content: "";
 }
 
 .hero-kicker {
-    margin-bottom: 0.55rem;
-    color: #f2d995;
-    font-size: 0.75rem;
+    margin-bottom: 0.25rem;
+    color: #ffd53d;
+    font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.13em;
     text-transform: uppercase;
@@ -78,19 +92,21 @@ div.stButton > button[kind="primary"]:hover {
 .app-hero h1 {
     margin: 0;
     color: #fff;
-    font-size: clamp(1.8rem, 4vw, 2.7rem);
+    font-size: clamp(1.55rem, 3vw, 2.15rem);
     font-weight: 800;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.03em;
     line-height: 1.1;
 }
 
+/* Fix subtitle color (!important overrides Streamlit's dark paragraph rule) */
 .app-hero p {
-    max-width: 42rem;
-    margin: 0.8rem 0 0;
-    color: rgba(255, 255, 255, 0.82);
-    font-size: 1rem;
-    line-height: 1.6;
+    max-width: 44rem;
+    margin: 0.35rem 0 0;
+    color: rgba(255, 255, 255, 0.85) !important;
+    font-size: 0.92rem;
+    line-height: 1.4;
 }
+
 /* Style horizontal radio options as large tap-friendly pill cards */
 [data-testid="stRadio"] > div[role="radiogroup"] {
     gap: 0.65rem;
@@ -98,7 +114,7 @@ div.stButton > button[kind="primary"]:hover {
 
 [data-testid="stRadio"] > div[role="radiogroup"] label {
     padding: 0.65rem 1.1rem;
-    border: 2px solid #cbd8cf;
+    border: 2px solid #d6cfb8;
     border-radius: 12px;
     background-color: #ffffff;
     font-weight: 700;
@@ -107,33 +123,13 @@ div.stButton > button[kind="primary"]:hover {
 }
 
 [data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) {
-    border-color: #1b5e20;
-    background-color: #e8f5e9;
-    color: #1b5e20;
+    border-color: #111111;
+    background-color: #fffbea;
+    color: #111111;
 }
 
 button[data-baseweb="tab"] p {
     font-weight: 700 !important;
-}
-
-[data-testid="stTabs"] [role="tablist"] {
-    gap: 0.45rem;
-    border-bottom: 1px solid var(--draw-line);
-}
-
-[data-testid="stTabs"] button[role="tab"] {
-    min-height: 3rem;
-    padding: 0.65rem 1rem;
-    border-radius: 10px 10px 0 0;
-    color: var(--draw-muted);
-}
-
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    color: var(--draw-green);
-}
-
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
-    background-color: var(--draw-green);
 }
 
 [data-testid="stMarkdownContainer"] p,
@@ -145,21 +141,17 @@ button[data-baseweb="tab"] p {
     color: var(--draw-muted);
 }
 
-.app-hero p {
-    color: rgba(255, 255, 255, 0.82);
-}
-
 [data-testid="stFileUploader"] section {
-    border: 1px dashed #b8c9be;
+    border: 1px dashed #c7bfa8;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.8);
 }
 
 [data-testid="stTextInput"] input,
 [data-testid="stNumberInput"] input,
 [data-testid="stTextArea"] textarea,
 [data-testid="stSelectbox"] [data-baseweb="select"] > div {
-    border-color: #cbd8cf;
+    border-color: #d6cfb8;
     border-radius: 10px;
     background-color: #fff;
 }
@@ -180,18 +172,7 @@ div.stButton > button,
 div.stButton > button:hover,
 [data-testid="stDownloadButton"] button:hover {
     transform: translateY(-1px);
-    box-shadow: 0 5px 14px rgba(25, 51, 44, 0.12);
-}
-
-div.stButton > button[kind="primary"] {
-    border-color: var(--draw-green);
-    background: var(--draw-green);
-    color: #f5fbf7;
-}
-
-div.stButton > button[kind="primary"]:hover {
-    border-color: var(--draw-green-dark);
-    background: var(--draw-green-dark);
+    box-shadow: 0 5px 14px rgba(17, 17, 17, 0.14);
 }
 
 [data-testid="stDataFrame"] {
@@ -206,30 +187,32 @@ div.stButton > button[kind="primary"]:hover {
     border: 1px solid #ead9a9;
     border-left: 5px solid var(--draw-gold);
     border-radius: 12px;
-    color: #53451f;
-    background: #fffaf0;
+    color: #111111;
+    background: #fffbea;
     font-weight: 700;
 }
 
 /* Comfortable touch targets in both tablet orientations. */
 [data-testid="stTabs"] [role="tablist"] {
     gap: 0.5rem;
-    padding: 0.4rem;
+    padding: 0.3rem;
     border: 1px solid var(--draw-line);
-    border-radius: 16px;
-    background: #eaf0eb;
+    border-radius: 14px;
+    background: #f0ece1;
 }
 
 [data-testid="stTabs"] button[role="tab"] {
     flex: 1;
-    min-height: 56px;
-    border-radius: 12px;
+    min-height: 44px;
+    border-radius: 10px;
+    color: var(--draw-muted);
 }
 
 [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    color: #174e38;
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(25, 51, 44, 0.08);
+    color: #111111;
+    background: #ffffff;
+    border-bottom: 3px solid #f4c414;
+    box-shadow: 0 2px 6px rgba(17, 17, 17, 0.08);
 }
 
 [data-testid="stTabs"] [data-baseweb="tab-highlight"],
@@ -238,7 +221,7 @@ div.stButton > button[kind="primary"]:hover {
 }
 
 [data-testid="stTabs"] [role="tabpanel"] {
-    padding-top: 1.5rem;
+    padding-top: 0.85rem;
 }
 
 [data-testid="stButton"] button,
@@ -267,33 +250,23 @@ div.stButton > button[kind="primary"]:hover {
 }
 
 button:focus-visible, input:focus-visible, textarea:focus-visible {
-    outline: 3px solid #a47720 !important;
+    outline: 3px solid #f4c414 !important;
     outline-offset: 3px;
 }
-
-/* Keep text crisp white on ALL primary buttons (including form submit buttons) */
-div.stButton > button[kind="primary"],
-div.stButton > button[kind="primary"] *,
-div.stFormSubmitButton > button[kind="primary"],
-div.stFormSubmitButton > button[kind="primary"] *,
-[data-testid="stFormSubmitButton"] button,
-[data-testid="stFormSubmitButton"] button * {
-    color: #ffffff !important;
-}
-
 
 .winner-card {
     padding: 1.25rem;
     margin: 0.5rem 0 1rem;
-    background: #edf5ef;
-    border: 1px solid #c8dece;
+    background: #fffbea;
+    border: 1.5px solid #f4c414;
+    border-left: 5px solid #111111;
     border-radius: 16px;
 }
 
 .winner-card .winner-label {
-    color: #41634e;
+    color: #8a6900;
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -301,7 +274,7 @@ div.stFormSubmitButton > button[kind="primary"] *,
 .winner-card h3 {
     padding: 0.35rem 0 0.65rem;
     margin: 0;
-    color: #19332c;
+    color: #111111;
     overflow-wrap: anywhere;
 }
 
@@ -309,7 +282,7 @@ div.stFormSubmitButton > button[kind="primary"] *,
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem 2rem;
-    color: #19332c;
+    color: #111111;
     overflow-wrap: anywhere;
 }
 

@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from clubspot_helper import fetch_clubspot_csv
 from google.auth.exceptions import GoogleAuthError
 from google.oauth2.service_account import Credentials
+from wheel_helper import render_spinning_wheel
 import gspread
 from gspread.utils import ValueInputOption
 import pandas as pd
@@ -176,7 +177,9 @@ csv_data = st.session_state.get("clubspot_csv")
 # Tabs
 # --------------------------------------------------
 
-tab1, tab2 = st.tabs(["🎟 Generate Draw List", "🏆 Winner Lookup"])
+tab1, tab2, tab3 = st.tabs(
+    ["🎟 Generate Draw List", "🎡 Spin Wheel", "🏆 Winner Lookup"]
+)
 
 # ==================================================
 # TAB 1 - DRAW LIST GENERATOR
@@ -229,6 +232,7 @@ with tab1:
       draw_text, total_count = build_draw_list(csv_data, auto_renew, num_offline)
       st.session_state["draw_list"] = draw_text
       st.session_state["entry_count"] = total_count
+      st.session_state["active_auto_renew"] = auto_renew
 
   if "draw_list" in st.session_state:
     st.subheader("2. Copy or download")
@@ -246,9 +250,9 @@ with tab1:
         <button id="copy-btn" onclick="copyDrawList()" style="
             width: 100%;
             min-height: 52px;
-            background-color: #1b5e20;
-            color: #ffffff;
-            border: none;
+            background-color: #111111;
+            color: #ffd53d;
+            border: 2px solid #f4c414;
             border-radius: 10px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             font-size: 16px;
@@ -262,33 +266,93 @@ with tab1:
         function copyDrawList() {{
             const text = {draw_list_json};
             const btn = document.getElementById("copy-btn");
-            navigator.clipboard.writeText(text).then(() => {{
-                btn.innerText = "✅ Copied " + text.split("\\n").length + " Names!";
-                btn.style.backgroundColor = "#2d8a63";
-                setTimeout(() => {{
-                    btn.innerText = "📋 Copy Names to Clipboard";
-                    btn.style.backgroundColor = "#1b5e20";
-                }}, 2500);
-            }}).catch(() => {{
-                const ta = document.createElement("textarea");
-                ta.value = text;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand("copy");
-                document.body.removeChild(ta);
-                btn.innerText = "✅ Copied to Clipboard!";
-            }});
+                    navigator.clipboard.writeText(text).then(() => {{
+            btn.innerText = "✅ Copied " + text.split("\\n").length + " Names!";
+            btn.style.backgroundColor = "#f4c414";
+            btn.style.color = "#111111";
+            setTimeout(() => {{
+                btn.innerText = "📋 Copy Names to Clipboard";
+                btn.style.backgroundColor = "#111111";
+                btn.style.color = "#ffd53d";
+            }}, 2500);
+        }}).catch(() => {{
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            btn.innerText = "✅ Copied to Clipboard!";
+            btn.style.backgroundColor = "#f4c414";
+            btn.style.color = "#111111";
+        }});
+
         }}
         </script>
         """,
-        height=64,
+        height=70,
+    )
+    col_jackpot, col_autorenew_prize = st.columns(2, vertical_alignment="bottom")
+
+    with col_jackpot:
+        st.number_input(
+            "💰 Tonight's 50/50 Jackpot (€)",
+            min_value=0.0,
+            value=float(st.session_state.get("jackpot_amount", 0.0)),
+            step=5.0,
+            format="%.2f",
+            key="jackpot_amount",
+            help="Leave at 0.00 to hide on the wheel.",
+        )
+
+    with col_autorenew_prize:
+        st.text_input(
+            "🎁 Auto-Renew Prize (Optional)",
+            value=st.session_state.get("autorenew_prize", ""),
+            placeholder="Leave blank to hide (e.g. €50 Voucher / 5 Free Entries)",
+            key="autorenew_prize",
+            help="Only shown above the wheel during the Auto-Renew draw if filled in.",
+        )
+
+with tab2:
+  if "draw_list" in st.session_state and st.session_state["draw_list"].strip():
+    wheel_entries = [
+        line.strip()
+        for line in st.session_state["draw_list"].splitlines()
+        if line.strip()
+    ]
+    is_auto_renew = bool(st.session_state.get("active_auto_renew", False))
+    jackpot = float(st.session_state.get("jackpot_amount", 0.0))
+    autorenew_prize = str(st.session_state.get("autorenew_prize", "")).strip()
+
+    if is_auto_renew:
+      prize_label = f"🎁 Prize: {autorenew_prize}" if autorenew_prize else ""
+    elif jackpot > 0:
+      prize_label = f"💰 Jackpot: €{jackpot:,.2f}"
+    else:
+      prize_label = ""
+
+    st.markdown(
+        f"##### 🎡 Live Draw Wheel · **{len(wheel_entries)} tickets**"
+    )
+    render_spinning_wheel(
+        wheel_entries,
+        logo_filename="ballymore_logo.png",
+        is_auto_renew=is_auto_renew,
+        prize_label=prize_label,
+    )
+
+  else:
+    st.info(
+        "List is currently empty — generate your draw list in **🎟 Generate"
+        " Draw List** first to load entries onto the wheel."
     )
 
 # ==================================================
-# TAB 2 - WINNER LOOKUP
+# TAB 3 - WINNER LOOKUP
 # ==================================================
 
-with tab2:
+with tab3:
 
   st.subheader("1. Load your draw entries")
   st.caption(
